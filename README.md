@@ -4,8 +4,6 @@ An SPT 5.0 mod that makes the Pack of milk worth drinking.
 
 <video src="preview.mp4" controls width="720"></video>
 
-[Watch the preview](preview.mp4)
-
 - Drinking milk plays the Minecraft drinking sound.
 - Finishing it removes your negative effects: bleeds, fresh wounds, fractures, pain, contusion, stun, tremor, tunnel vision, intoxication, radiation, tear gas, muscle pain and so on.
 
