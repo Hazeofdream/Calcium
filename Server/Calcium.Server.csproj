@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>Calcium.Server</AssemblyName>
+    <RootNamespace>Calcium.Server</RootNamespace>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SPTushonka.Common" Version="5.0.0" />
+    <PackageReference Include="SPTushonka.DI" Version="5.0.0" />
+    <PackageReference Include="SPTushonka.Reflection" Version="5.0.0" />
+    <PackageReference Include="SPTushonka.Server.Core" Version="5.0.0" />
+    <!-- Only built first, so its files can go into the zip -->
+    <ProjectReference Include="..\Client\Calcium.Client.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- Every build packs Calcium.zip, which extracts into the SPT folder -->
+  <Target Name="PackageZip" AfterTargets="Build">
+    <MSBuild Projects="..\Client\Calcium.Client.csproj" Targets="ListPluginFiles">
+      <Output TaskParameter="TargetOutputs" ItemName="PluginFile" />
+    </MSBuild>
+    <PropertyGroup>
+      <StagingDir>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)zip\</StagingDir>
+    </PropertyGroup>
+    <RemoveDir Directories="$(StagingDir)" />
+    <Copy SourceFiles="@(PluginFile)" DestinationFolder="$(StagingDir)BepInEx\plugins\Calcium" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(StagingDir)SPT_Runtime\user\mods\Calcium" />
+    <ZipDirectory SourceDirectory="$(StagingDir)" DestinationFile="$(MSBuildProjectDirectory)\..\Calcium.zip" Overwrite="true" />
+  </Target>
+
+</Project>
