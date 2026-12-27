@@ -10,18 +10,49 @@ internal static class DrinkSound
 {
     private const string FileName = "minecraft-drinking.mp3";
 
-    private static AudioClip _clip;
+    // The carton is raised within a second of the drink starting. The file itself opens with 0.1 seconds of silence.
+    private const float RaiseSeconds = 0.9f;
 
-    public static void Play()
+    // The carton stays in view this long after the drink ends
+    private const float LowerSeconds = 0.4f;
+
+    private static readonly Dictionary<int, AudioClip> Clips = [];
+
+    private static float[] _samples;
+    private static int _channels;
+    private static int _sampleRate;
+    private static AudioSource _source;
+
+    /// <summary>Plays the sound once, right away.</summary>
+    public static void Play() => Play(0f, 0f);
+
+    /// <summary>Plays the sound for as long as the carton is raised.</summary>
+    public static void PlayWithAnimation(float drinkSeconds) =>
+        Play(RaiseSeconds, drinkSeconds - RaiseSeconds + LowerSeconds);
+
+    public static void Stop()
+    {
+        if (_source != null)
+        {
+            _source.Stop();
+        }
+    }
+
+    private static void Play(float delay, float duration)
     {
         try
         {
-            if (_clip == null)
+            if (_source == null)
             {
-                _clip = Load();
+                var gameObject = new GameObject("Calcium_Drink");
+                UnityEngine.Object.DontDestroyOnLoad(gameObject);
+                _source = gameObject.AddComponent<AudioSource>();
             }
 
-            Singleton<GUISounds>.Instance.PlaySound(_clip, volumeScale: Plugin.Volume.Value);
+            _source.outputAudioMixerGroup = Singleton<GUISounds>.Instance._uiMixerGroup;
+            _source.volume = Plugin.Volume.Value;
+            _source.clip = GetClip(duration);
+            _source.PlayDelayed(delay);
         }
         catch (Exception ex)
         {
@@ -29,8 +60,28 @@ internal static class DrinkSound
         }
     }
 
+    private static AudioClip GetClip(float duration)
+    {
+        if (_samples == null)
+        {
+            LoadSamples();
+        }
+
+        int extraGulps = GulpLoop.CountExtra((float)_samples.Length / _channels / _sampleRate, duration);
+        if (!Clips.TryGetValue(extraGulps, out var clip) || clip == null)
+        {
+            var samples = GulpLoop.Extend(_samples, _channels, _sampleRate, extraGulps);
+            clip = AudioClip.Create("Calcium_Drink", samples.Length / _channels, _channels, _sampleRate, false);
+            clip.SetData(samples, 0);
+            clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            Clips[extraGulps] = clip;
+        }
+
+        return clip;
+    }
+
     // The game ships without Unity's audio downloader, so the MP3 is decoded here
-    private static AudioClip Load()
+    private static void LoadSamples()
     {
         string folder = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
         using var mp3 = new MpegFile(Path.Combine(folder, FileName));
@@ -45,9 +96,8 @@ internal static class DrinkSound
 
         // The file is quiet, so bring its loudest point up to full volume
         float gain = 1f / Math.Max(samples.Max(Math.Abs), 0.01f);
-        var clip = AudioClip.Create("Calcium_Drink", samples.Count / mp3.Channels, mp3.Channels, mp3.SampleRate, false);
-        clip.SetData(samples.Select(s => s * gain).ToArray(), 0);
-        clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
-        return clip;
+        _channels = mp3.Channels;
+        _sampleRate = mp3.SampleRate;
+        _samples = samples.Select(s => s * gain).ToArray();
     }
 }

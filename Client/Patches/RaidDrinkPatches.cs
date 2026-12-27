@@ -15,7 +15,7 @@ internal class RaidDrinkStartedPatch : ModulePatch
     {
         if (IsOwnMilk(__instance))
         {
-            DrinkSound.Play();
+            DrinkSound.PlayWithAnimation(__instance.WorkStateTime);
         }
     }
 
@@ -30,7 +30,16 @@ internal class RaidDrinkFinishedPatch : ModulePatch
     [PatchPostfix]
     private static void Postfix(MedEffect __instance)
     {
-        if (!__instance._wasInterrupted && RaidDrinkStartedPatch.IsOwnMilk(__instance))
+        if (!RaidDrinkStartedPatch.IsOwnMilk(__instance))
+        {
+            return;
+        }
+
+        if (__instance._wasInterrupted)
+        {
+            DrinkSound.Stop();
+        }
+        else
         {
             Cure(__instance.HealthController);
         }
